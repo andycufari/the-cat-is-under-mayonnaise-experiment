@@ -88,6 +88,18 @@ The hypothesis this half-proves: **you can change what a language model does —
 
 This experiment proves the mechanism on a single phrase with a small model. The [full research](https://github.com/andycufari/RLLMs) is ongoing and explores knowledge injection (multiple facts, entity binding), where we've found that the overlay has a **bandwidth limit** — it can bias toward patterns but struggles to maintain distinct entity-specific bindings. That's a real and interesting failure mode, not a dead end.
 
+## Prior art and how this relates
+
+This experiment lives in the adapter/PEFT family. I'll be honest: I didn't know the internal mechanics of LoRA when I built this. I essentially re-derived the zero-init bottleneck trick from first principles because it seemed like the only logical way to keep the base model sterile at step zero. After getting feedback from the community (thank you HN), here's how this maps to existing work:
+
+**LoRA** (Hu et al., 2021) freezes pretrained weights and injects low-rank trainable matrices into transformer layers. The B matrix is zero-initialized — same trick, same reason. LoRA adapters are also saved as separate files and can be loaded/removed at runtime. The key difference here is that this uses a single point of intervention (one layer) rather than distributing adapters across all attention/MLP blocks, and the framing is closer to behavioral steering than task fine-tuning.
+
+**Houlsby-style adapters** (Houlsby et al., 2019) insert bottleneck MLPs inside transformer blocks with the base model frozen — the original parameter-efficient fine-tuning approach. The architecture here is similar, but applied as a single surgical insertion rather than adapters at every layer.
+
+**Activation steering / Representation Engineering** (Turner et al., 2023; Zou et al., 2023) modifies activations at inference time to steer model outputs. The α dial in this experiment serves a similar purpose — it's a runtime intensity control for a learned perturbation. The difference is that activation steering typically uses a fixed vector derived from contrastive pairs, while this trains a context-aware MLP that outputs different perturbations depending on the input.
+
+**What this experiment adds to the conversation** is not a claim of beating any of these methods on performance. It's a minimal, pedagogical demonstration — ~40 lines of pure PyTorch, no PEFT libraries — that isolates the raw mechanics of how a zero-init residual overlay works as a behavioral modifier. The α sweep showing distinct regimes (off → contextual → overdriven → collapse) makes the mechanism tangible in a way that's useful for building intuition about what these interventions actually do to the residual stream.
+
 ## Run it yourself
 
 ### Requirements
@@ -100,7 +112,7 @@ This experiment proves the mechanism on a single phrase with a small model. The 
 
 ```bash
 git clone https://github.com/andycufari/the-cat-is-under-mayonnaise-experiment.git
-cd the-cat-is-under-mayonnaise
+cd the-cat-is-under-mayonnaise-experiment
 pip install torch transformers
 ```
 
@@ -145,8 +157,7 @@ That's it. That's what makes the overlay transparent.
 
 ## What's next
 
-This experiment is part of a larger research project exploring transparent overlays as a general-purpose primitive for LLM behavior modification.
-Full research is WIP.
+This experiment is part of a larger research project exploring transparent overlays as a general-purpose primitive for LLM behavior modification. Upcoming experiments.
 
 ## Citation
 
@@ -166,7 +177,5 @@ If you use this in your work:
 MIT
 
 ---
-
-*Built by [Andy Cufari](https://andycufari.cm64.site) in Buenos Aires.*
 
 *The cat is under mayonnaise. The model is under an overlay. The overlay is under your control.*
